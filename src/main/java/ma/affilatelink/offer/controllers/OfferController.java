@@ -69,4 +69,9 @@ public class OfferController {
     ) {
         return ResponseEntity.ok(offerService.getOfferById(CurrentUser.viewer(), id));
     }
+    @GetMapping("/test")
+    public String testMethod(
+    ) {
+        return "Test de deploiement est passé avec success!!";
+    }
 }
