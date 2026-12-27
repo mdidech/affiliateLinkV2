@@ -3,6 +3,8 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'affiliatelink'
+        // Utilisateur et IP publique de l'instance de l'application
+        APP_SERVER = 'ubuntu@IP_INSTANCE_APP'
     }
 
     stages {
@@ -40,6 +42,19 @@ pipeline {
                         docker build -t "$DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER" -t "$DOCKER_USER/$IMAGE_NAME:latest" .
                         docker push "$DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER"
                         docker push "$DOCKER_USER/$IMAGE_NAME:latest"
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'app-server-ssh', keyFileVariable: 'SSH_KEY')]) {
+                    sh '''
+                        SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no"
+                        ssh $SSH_OPTS "$APP_SERVER" "mkdir -p ~/affiliatelink"
+                        scp $SSH_OPTS deploy/compose.yaml "$APP_SERVER:~/affiliatelink/compose.yaml"
+                        ssh $SSH_OPTS "$APP_SERVER" "cd ~/affiliatelink && docker compose pull app && docker compose up -d"
                     '''
                 }
             }
