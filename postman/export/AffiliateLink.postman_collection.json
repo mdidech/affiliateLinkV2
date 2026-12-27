@@ -1,0 +1,1883 @@
+{
+  "info": {
+    "name": "AffiliateLink API",
+    "description": "Parcours complet de l'API AffiliateLink, à exécuter dans l'ordre :\ninscription, activation par l'admin, offre, campagne, participation,\nclic, postback, commission, dashboards, puis contrôles de sécurité (401/403).\n\nChaque exécution crée de nouveaux comptes (e-mails suffixés par run_id).\nVariables à fournir : base_url, admin_email, admin_password\n(via l'environnement \"AffiliateLink local\" ou --env-var).\nLes autres variables (tokens, ids) sont remplies par les scripts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Auth admin",
+      "item": [
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Paire de tokens Bearer', () => {",
+                  "  pm.expect(body.tokenType).to.eql('Bearer');",
+                  "  pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.expiresIn).to.eql(900);",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.collectionVariables.set('admin_token', body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login mauvais mot de passe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"WrongPass123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Format d\\'erreur commun', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include.keys('timestamp', 'status', 'error', 'message', 'path');",
+                  "  pm.expect(body.status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Inscription",
+      "item": [
+        {
+          "name": "Inscrire annonceur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/advertisers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advertiser_email}}\",\n  \"companyName\": \"Test Company {{run_id}}\",\n  \"sector\": \"Technology\",\n  \"website\": \"https://example.com\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = Date.now().toString();",
+                  "pm.collectionVariables.set('run_id', runId);",
+                  "pm.collectionVariables.set('advertiser_email', `adv-${runId}@test.local`);",
+                  "pm.collectionVariables.set('publisher_email', `pub-${runId}@test.local`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Compte créé en PENDING, sans mot de passe renvoyé', () => {",
+                  "  pm.expect(body.status).to.eql('PENDING');",
+                  "  pm.expect(body.email).to.eql(pm.collectionVariables.get('advertiser_email'));",
+                  "  pm.expect(body).to.not.have.property('password');",
+                  "});",
+                  "pm.collectionVariables.set('advertiser_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscrire éditeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/publishers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{publisher_email}}\",\n  \"firstname\": \"Test\",\n  \"lastname\": \"Publisher\",\n  \"niche\": \"TECH\",\n  \"bio\": \"Créateur de contenu tech\",\n  \"country\": \"Morocco\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Compte créé en PENDING', () => {",
+                  "  pm.expect(body.status).to.eql('PENDING');",
+                  "  pm.expect(body.niche).to.eql('TECH');",
+                  "  pm.expect(body).to.not.have.property('password');",
+                  "});",
+                  "pm.collectionVariables.set('publisher_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscrire annonceur - e-mail déjà utilisé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/advertisers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advertiser_email}}\",\n  \"companyName\": \"Duplicate\",\n  \"sector\": \"Technology\",\n  \"website\": \"https://example.com\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscrire éditeur - corps invalide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/publishers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pas-un-email\",\n  \"firstname\": \"\",\n  \"lastname\": \"X\",\n  \"niche\": \"TECH\",\n  \"bio\": \"bio\",\n  \"country\": \"Morocco\",\n  \"password\": \"court\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Message de validation', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login compte PENDING",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advertiser_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 tant que le compte n\\'est pas activé', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Admin",
+      "item": [
+        {
+          "name": "Activer annonceur",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/profiles/{{advertiser_id}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"ACTIVE\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activer éditeur",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/profiles/{{publisher_id}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"ACTIVE\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transition interdite vers PENDING",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/profiles/{{publisher_id}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"PENDING\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict : transition de statut interdite', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister éditeurs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/publishers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Contient l\\'éditeur activé', () => {",
+                  "  const me = pm.response.json().find(p => p.id == pm.collectionVariables.get('publisher_id'));",
+                  "  pm.expect(me, 'éditeur créé').to.exist;",
+                  "  pm.expect(me.status).to.eql('ACTIVE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil inexistant",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/profiles/999999999/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"ACTIVE\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{admin_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "04 Annonceur",
+      "item": [
+        {
+          "name": "Login annonceur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advertiser_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('advertiser_token', body.accessToken);",
+                  "pm.collectionVariables.set('advertiser_refresh', body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer offre",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/offers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"advertiserId\": 999999,\n  \"title\": \"Offre test {{run_id}}\",\n  \"description\": \"Offre créée par la collection Postman.\",\n  \"landingUrl\": \"https://example.com/landing\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Postman\", \"Test\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Le propriétaire est l\\'annonceur connecté (advertiserId du corps ignoré)', () => {",
+                  "  pm.expect(body.advertiserId).to.eql(Number(pm.collectionVariables.get('advertiser_id')));",
+                  "});",
+                  "pm.test('Tags enregistrés', () => pm.expect(body.tags).to.have.members(['Postman', 'Test']));",
+                  "pm.collectionVariables.set('offer_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier offre",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/offers/{{offer_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Offre test {{run_id}} (modifiée)\",\n  \"description\": \"Description mise à jour.\",\n  \"landingUrl\": \"https://example.com/landing\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Postman\", \"Updated\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Titre modifié', () => pm.expect(pm.response.json().title).to.include('(modifiée)'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechercher offres",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/offers?niche=TECH&advertiserId={{advertiser_id}}&page=0&size=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Page qui contient l\\'offre créée', () => {",
+                  "  pm.expect(body.content).to.be.an('array');",
+                  "  pm.expect(body.content.map(o => o.id)).to.include(Number(pm.collectionVariables.get('offer_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer campagne (CPL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/offres/{{offer_id}}/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Campagne test {{run_id}}\",\n  \"startDate\": \"{{start_date}}\",\n  \"endDate\": \"{{end_date}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPL\",\n  \"payoutValue\": 25.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const iso = d => d.toISOString().slice(0, 10);",
+                  "const today = new Date();",
+                  "pm.collectionVariables.set('start_date', iso(today));",
+                  "pm.collectionVariables.set('end_date', iso(new Date(today.getTime() + 30 * 86400000)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Campagne en DRAFT liée à l\\'offre', () => {",
+                  "  pm.expect(body.status).to.eql('DRAFT');",
+                  "  pm.expect(body.offerId).to.eql(Number(pm.collectionVariables.get('offer_id')));",
+                  "  pm.expect(body.payoutModel).to.eql('CPL');",
+                  "});",
+                  "pm.collectionVariables.set('campaign_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer campagne - dates invalides",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/offres/{{offer_id}}/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Campagne invalide\",\n  \"startDate\": \"{{end_date}}\",\n  \"endDate\": \"{{start_date}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPL\",\n  \"payoutValue\": 25.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : la date de fin doit suivre la date de début', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activer campagne",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"ACTIVE\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Budget avant conversion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/budget"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Budget entier, rien d\\'engagé', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(Number(b.totalAmount)).to.eql(1000);",
+                  "  pm.expect(Number(b.committedAmount)).to.eql(0);",
+                  "  pm.expect(Number(b.remainingAmount)).to.eql(1000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer token API",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/advertisers/me/api-tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Postman {{run_id}}\", \"lifetime\": \"ONE_DAY\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Token afl_ renvoyé une seule fois, avec expiration', () => {",
+                  "  pm.expect(body.token).to.match(/^afl_/);",
+                  "  pm.expect(body.expiresAt).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('api_token', body.token);",
+                  "pm.collectionVariables.set('api_token_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister tokens API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/advertisers/me/api-tokens"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Le token est listé sans sa valeur', () => {",
+                  "  const t = pm.response.json().find(x => x.id == pm.collectionVariables.get('api_token_id'));",
+                  "  pm.expect(t).to.exist;",
+                  "  pm.expect(t).to.not.have.property('token');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{advertiser_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "05 Éditeur",
+      "item": [
+        {
+          "name": "Login éditeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{publisher_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('publisher_token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voir son profil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/publishers/{{publisher_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : un éditeur peut lire son propre profil', () => pm.response.to.have.status(200));",
+                  "pm.test('Profil ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister campagnes actives",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Un éditeur ne voit que des campagnes ACTIVE', () => {",
+                  "  list.forEach(c => pm.expect(c.status).to.eql('ACTIVE'));",
+                  "});",
+                  "pm.test('La campagne activée est visible', () => {",
+                  "  pm.expect(list.map(c => c.id)).to.include(Number(pm.collectionVariables.get('campaign_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rejoindre campagne",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/participations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Lien d\\'affiliation généré', () => {",
+                  "  pm.expect(body.campaignId).to.eql(Number(pm.collectionVariables.get('campaign_id')));",
+                  "  pm.expect(body.linkCode).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.affiliateLink).to.include(body.linkCode);",
+                  "});",
+                  "pm.collectionVariables.set('link_code', body.linkCode);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rejoindre campagne - deuxième fois",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/participations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : participation déjà existante', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{publisher_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "06 Clic et conversion",
+      "item": [
+        {
+          "name": "Cliquer sur le lien",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/r/{{link_code}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('302 Found', () => pm.response.to.have.status(302));",
+                  "const location = pm.response.headers.get('Location') || '';",
+                  "pm.test('Redirige vers la landing page avec aff_click_id', () => {",
+                  "  pm.expect(location).to.include('https://example.com/landing');",
+                  "  pm.expect(location).to.match(/aff_click_id=[0-9a-f-]{36}/);",
+                  "});",
+                  "const m = location.match(/aff_click_id=([0-9a-f-]{36})/);",
+                  "if (m) pm.collectionVariables.set('click_id', m[1]);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Lien inconnu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/r/code-inexistant"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Postback inscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/postbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clickId\": \"{{click_id}}\",\n  \"orderId\": \"{{order_id}}\",\n  \"type\": \"INSCRIPTION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{api_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('order_id', `ORD-${pm.collectionVariables.get('run_id')}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Conversion enregistrée pour le clic', () => {",
+                  "  pm.expect(body.clickId).to.eql(pm.collectionVariables.get('click_id'));",
+                  "  pm.expect(body.orderId).to.eql(pm.collectionVariables.get('order_id'));",
+                  "  pm.expect(body.type).to.eql('INSCRIPTION');",
+                  "});",
+                  "pm.collectionVariables.set('conversion_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Postback rejoué (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/postbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clickId\": \"{{click_id}}\",\n  \"orderId\": \"{{order_id}}\",\n  \"type\": \"INSCRIPTION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{api_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : conversion déjà enregistrée', () => pm.response.to.have.status(200));",
+                  "pm.test('Même conversion renvoyée', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('conversion_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Postback - type refusé par une campagne CPL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/postbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clickId\": \"{{click_id}}\",\n  \"orderId\": \"ORD-{{run_id}}-VENTE\",\n  \"type\": \"VENTE\",\n  \"orderAmount\": 100.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{api_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : une campagne CPL n\\'accepte que INSCRIPTION', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Budget après conversion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/budget",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Commission CPL de 25 réservée sur le budget', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(Number(b.committedAmount)).to.eql(25);",
+                  "  pm.expect(Number(b.remainingAmount)).to.eql(975);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Valider commission",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/commissions/{{commission_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"decision\": \"VALIDER\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Aucun endpoint ne renvoie l'id d'une commission en attente : il faut le fournir à la main.",
+                  "if (!pm.variables.get('commission_id')) {",
+                  "  console.log('commission_id vide : requête ignorée');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Commission validée', () => pm.expect(pm.response.json().status).to.not.eql('EN_ATTENTE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Dashboards",
+      "item": [
+        {
+          "name": "Dashboard éditeur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/publishers/me/dashboard",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{publisher_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const row = pm.response.json().content.find(r => r.campaignId == pm.collectionVariables.get('campaign_id'));",
+                  "pm.test('Participation avec 1 clic facturable et 1 conversion', () => {",
+                  "  pm.expect(row).to.exist;",
+                  "  pm.expect(row.billableClicks).to.eql(1);",
+                  "  pm.expect(row.conversions).to.eql(1);",
+                  "  pm.expect(Number(row.pendingAmount) + Number(row.validatedAmount)).to.eql(25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard annonceur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/advertisers/me/dashboard",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Contient la campagne', () => {",
+                  "  const ids = pm.response.json().content.map(r => r.campaignId);",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('campaign_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Performance campagne",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/campaigns/{{campaign_id}}/performance",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Chiffres cohérents avec le parcours', () => {",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p.billableClicks).to.eql(1);",
+                  "  pm.expect(p.conversions).to.eql(1);",
+                  "  pm.expect(Number(p.totalBudget)).to.eql(1000);",
+                  "  pm.expect(Number(p.committedAmount)).to.eql(25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Sécurité",
+      "item": [
+        {
+          "name": "Sans token - 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/offers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('En-tête WWW-Authenticate: Bearer', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token falsifié - 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/offers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}x",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Éditeur crée une offre - 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/offers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Interdit\",\n  \"description\": \"Un éditeur ne peut pas créer d'offre.\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\",\n  \"tags\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{publisher_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Format d\\'erreur commun', () => pm.expect(pm.response.json().status).to.eql(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Éditeur lit un autre profil - 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/publishers/{{advertiser_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{publisher_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : un éditeur ne lit que son propre profil', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Postback avec un JWT - 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/postbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"clickId\": \"{{click_id}}\", \"orderId\": \"ORD-JWT\", \"type\": \"INSCRIPTION\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 : /api/postbacks n\\'accepte qu\\'un token API', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token API sur une autre route - 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/offers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{api_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 : un token API ne sert qu\\'aux postbacks', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Révoquer token API",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/advertisers/me/api-tokens/{{api_token_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{advertiser_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Postback avec token révoqué - 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/postbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"clickId\": \"{{click_id}}\", \"orderId\": \"ORD-REVOKED\", \"type\": \"INSCRIPTION\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{api_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rafraîchir token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"refreshToken\": \"{{advertiser_refresh}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Nouveau refresh token (rotation)', () => {",
+                  "  pm.expect(body.refreshToken).to.not.eql(pm.collectionVariables.get('advertiser_refresh'));",
+                  "});",
+                  "pm.collectionVariables.set('advertiser_old_refresh', pm.collectionVariables.get('advertiser_refresh'));",
+                  "pm.collectionVariables.set('advertiser_refresh', body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réutiliser l'ancien refresh token - 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"refreshToken\": \"{{advertiser_old_refresh}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 : un refresh token ne sert qu\\'une fois', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/logout",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"refreshToken\": \"{{advertiser_refresh}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rafraîchir après logout - 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"refreshToken\": \"{{advertiser_refresh}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 : session révoquée', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "test_password",
+      "value": "Test@1234",
+      "description": "Mot de passe des comptes de test créés par la collection (8 à 16 caractères)."
+    },
+    {
+      "key": "run_id",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "advertiser_email",
+      "value": ""
+    },
+    {
+      "key": "advertiser_id",
+      "value": ""
+    },
+    {
+      "key": "advertiser_token",
+      "value": ""
+    },
+    {
+      "key": "advertiser_refresh",
+      "value": ""
+    },
+    {
+      "key": "publisher_email",
+      "value": ""
+    },
+    {
+      "key": "publisher_id",
+      "value": ""
+    },
+    {
+      "key": "publisher_token",
+      "value": ""
+    },
+    {
+      "key": "offer_id",
+      "value": ""
+    },
+    {
+      "key": "campaign_id",
+      "value": ""
+    },
+    {
+      "key": "start_date",
+      "value": ""
+    },
+    {
+      "key": "end_date",
+      "value": ""
+    },
+    {
+      "key": "api_token",
+      "value": ""
+    },
+    {
+      "key": "api_token_id",
+      "value": ""
+    },
+    {
+      "key": "link_code",
+      "value": ""
+    },
+    {
+      "key": "click_id",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "conversion_id",
+      "value": ""
+    },
+    {
+      "key": "advertiser_old_refresh",
+      "value": ""
+    },
+    {
+      "key": "commission_id",
+      "value": "",
+      "description": "Aucun endpoint ne renvoie l'id d'une commission en attente.\nRenseigner à la main (SELECT id FROM commission ORDER BY id DESC LIMIT 1) pour exécuter \"Valider commission\"."
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Temps de réponse < 2 s', () => pm.expect(pm.response.responseTime).to.be.below(2000));"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+$kind: collection
+name: AffiliateLink API
+description: |-
+  Parcours complet de l'API AffiliateLink, à exécuter dans l'ordre :
+  inscription, activation par l'admin, offre, campagne, participation,
+  clic, postback, commission, dashboards, puis contrôles de sécurité (401/403).
+
+  Chaque exécution crée de nouveaux comptes (e-mails suffixés par run_id).
+  Variables à fournir : base_url, admin_email, admin_password
+  (via l'environnement "AffiliateLink local" ou --env-var).
+  Les autres variables (tokens, ids) sont remplies par les scripts.
+auth:
+  type: noauth
+variables:
+  - key: test_password
+    value: 'Test@1234'
+    description: Mot de passe des comptes de test créés par la collection (8 à 16 caractères).
+  - key: run_id
+    value: ''
+  - key: admin_token
+    value: ''
+  - key: advertiser_email
+    value: ''
+  - key: advertiser_id
+    value: ''
+  - key: advertiser_token
+    value: ''
+  - key: advertiser_refresh
+    value: ''
+  - key: publisher_email
+    value: ''
+  - key: publisher_id
+    value: ''
+  - key: publisher_token
+    value: ''
+  - key: offer_id
+    value: ''
+  - key: campaign_id
+    value: ''
+  - key: start_date
+    value: ''
+  - key: end_date
+    value: ''
+  - key: api_token
+    value: ''
+  - key: api_token_id
+    value: ''
+  - key: link_code
+    value: ''
+  - key: click_id
+    value: ''
+  - key: order_id
+    value: ''
+  - key: conversion_id
+    value: ''
+  - key: advertiser_old_refresh
+    value: ''
+  - key: commission_id
+    value: ''
+    description: |-
+      Aucun endpoint ne renvoie l'id d'une commission en attente.
+      Renseigner à la main (SELECT id FROM commission ORDER BY id DESC LIMIT 1) pour exécuter "Valider commission".
+scripts:
+  - type: http:afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Temps de réponse < 2 s', () => pm.expect(pm.response.responseTime).to.be.below(2000));

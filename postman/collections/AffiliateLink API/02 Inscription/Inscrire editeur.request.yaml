@@ -1,0 +1,31 @@
+$kind: http-request
+name: Inscrire éditeur
+method: POST
+url: '{{base_url}}/api/publishers'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{publisher_email}}",
+      "firstname": "Test",
+      "lastname": "Publisher",
+      "niche": "TECH",
+      "bio": "Créateur de contenu tech",
+      "country": "Morocco",
+      "password": "{{test_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Compte créé en PENDING', () => {
+        pm.expect(body.status).to.eql('PENDING');
+        pm.expect(body.niche).to.eql('TECH');
+        pm.expect(body).to.not.have.property('password');
+      });
+      pm.collectionVariables.set('publisher_id', body.id);

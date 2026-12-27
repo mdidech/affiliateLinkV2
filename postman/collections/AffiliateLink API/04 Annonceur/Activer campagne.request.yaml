@@ -1,0 +1,15 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/campaigns/{{campaign_id}}/status'
+order: 7000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "status": "ACTIVE" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('204 No Content', () => pm.response.to.have.status(204));

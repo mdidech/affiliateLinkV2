@@ -1,0 +1,20 @@
+$kind: http-request
+name: Budget après conversion
+method: GET
+url: '{{base_url}}/api/campaigns/{{campaign_id}}/budget'
+order: 6000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Commission CPL de 25 réservée sur le budget', () => {
+        const b = pm.response.json();
+        pm.expect(Number(b.committedAmount)).to.eql(25);
+        pm.expect(Number(b.remainingAmount)).to.eql(975);
+      });

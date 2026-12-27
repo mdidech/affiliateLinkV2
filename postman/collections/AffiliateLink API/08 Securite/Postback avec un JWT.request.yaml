@@ -1,0 +1,21 @@
+$kind: http-request
+name: Postback avec un JWT - 401
+method: POST
+url: '{{base_url}}/api/postbacks'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "clickId": "{{click_id}}", "orderId": "ORD-JWT", "type": "INSCRIPTION" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 : /api/postbacks n\'accepte qu\'un token API', () => pm.response.to.have.status(401));

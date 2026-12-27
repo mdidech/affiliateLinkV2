@@ -1,0 +1,21 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/campaigns/{{campaign_id}}/performance'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Chiffres cohérents avec le parcours', () => {
+        const p = pm.response.json();
+        pm.expect(p.billableClicks).to.eql(1);
+        pm.expect(p.conversions).to.eql(1);
+        pm.expect(Number(p.totalBudget)).to.eql(1000);
+        pm.expect(Number(p.committedAmount)).to.eql(25);
+      });

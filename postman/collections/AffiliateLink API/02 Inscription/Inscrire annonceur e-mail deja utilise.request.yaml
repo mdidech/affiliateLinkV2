@@ -1,0 +1,22 @@
+$kind: http-request
+name: Inscrire annonceur - e-mail déjà utilisé
+method: POST
+url: '{{base_url}}/api/advertisers'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{advertiser_email}}",
+      "companyName": "Duplicate",
+      "sector": "Technology",
+      "website": "https://example.com",
+      "password": "{{test_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));

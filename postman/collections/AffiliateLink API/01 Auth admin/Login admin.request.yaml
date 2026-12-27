@@ -1,0 +1,27 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/auth/login'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{admin_email}}",
+      "password": "{{admin_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Paire de tokens Bearer', () => {
+        pm.expect(body.tokenType).to.eql('Bearer');
+        pm.expect(body.accessToken).to.be.a('string').and.not.empty;
+        pm.expect(body.refreshToken).to.be.a('string').and.not.empty;
+        pm.expect(body.expiresIn).to.eql(900);
+      });
+      pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));
+      pm.collectionVariables.set('admin_token', body.accessToken);

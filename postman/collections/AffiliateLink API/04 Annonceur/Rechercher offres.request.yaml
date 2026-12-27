@@ -1,0 +1,23 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/offers?niche=TECH&advertiserId={{advertiser_id}}&page=0&size=10'
+order: 4000
+queryParams:
+  - key: niche
+    value: TECH
+  - key: advertiserId
+    value: '{{advertiser_id}}'
+  - key: page
+    value: '0'
+  - key: size
+    value: '10'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Page qui contient l\'offre créée', () => {
+        pm.expect(body.content).to.be.an('array');
+        pm.expect(body.content.map(o => o.id)).to.include(Number(pm.collectionVariables.get('offer_id')));
+      });

@@ -1,0 +1,15 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/admin/profiles/{{publisher_id}}/status'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "status": "PENDING" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('409 Conflict : transition de statut interdite', () => pm.response.to.have.status(409));

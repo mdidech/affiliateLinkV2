@@ -1,0 +1,21 @@
+$kind: http-request
+name: Postback avec token révoqué - 401
+method: POST
+url: '{{base_url}}/api/postbacks'
+order: 8000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{api_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "clickId": "{{click_id}}", "orderId": "ORD-REVOKED", "type": "INSCRIPTION" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 Unauthorized', () => pm.response.to.have.status(401));

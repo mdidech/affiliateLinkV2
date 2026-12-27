@@ -1,0 +1,10 @@
+$kind: http-request
+name: Rejoindre campagne - deuxième fois
+method: POST
+url: '{{base_url}}/api/campaigns/{{campaign_id}}/participations'
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('409 : participation déjà existante', () => pm.response.to.have.status(409));

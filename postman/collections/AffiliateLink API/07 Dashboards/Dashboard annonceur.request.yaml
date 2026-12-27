@@ -1,0 +1,18 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/advertisers/me/dashboard'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Contient la campagne', () => {
+        const ids = pm.response.json().content.map(r => r.campaignId);
+        pm.expect(ids).to.include(Number(pm.collectionVariables.get('campaign_id')));
+      });

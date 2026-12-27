@@ -1,0 +1,22 @@
+$kind: http-request
+name: Login éditeur
+method: POST
+url: '{{base_url}}/api/auth/login'
+order: 1000
+auth:
+  type: noauth
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{publisher_email}}",
+      "password": "{{test_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('publisher_token', pm.response.json().accessToken);

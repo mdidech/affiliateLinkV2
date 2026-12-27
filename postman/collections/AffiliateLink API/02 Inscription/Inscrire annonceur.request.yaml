@@ -1,0 +1,35 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/advertisers'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{advertiser_email}}",
+      "companyName": "Test Company {{run_id}}",
+      "sector": "Technology",
+      "website": "https://example.com",
+      "password": "{{test_password}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const runId = Date.now().toString();
+      pm.collectionVariables.set('run_id', runId);
+      pm.collectionVariables.set('advertiser_email', `adv-${runId}@test.local`);
+      pm.collectionVariables.set('publisher_email', `pub-${runId}@test.local`);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Compte créé en PENDING, sans mot de passe renvoyé', () => {
+        pm.expect(body.status).to.eql('PENDING');
+        pm.expect(body.email).to.eql(pm.collectionVariables.get('advertiser_email'));
+        pm.expect(body).to.not.have.property('password');
+      });
+      pm.collectionVariables.set('advertiser_id', body.id);

@@ -1,0 +1,26 @@
+$kind: http-request
+name: Postback - type refusé par une campagne CPL
+method: POST
+url: '{{base_url}}/api/postbacks'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{api_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "clickId": "{{click_id}}",
+      "orderId": "ORD-{{run_id}}-VENTE",
+      "type": "VENTE",
+      "orderAmount": 100.00
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('409 : une campagne CPL n\'accepte que INSCRIPTION', () => pm.response.to.have.status(409));

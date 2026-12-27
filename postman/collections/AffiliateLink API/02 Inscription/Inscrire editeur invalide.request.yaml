@@ -1,0 +1,25 @@
+$kind: http-request
+name: Inscrire éditeur - corps invalide
+method: POST
+url: '{{base_url}}/api/publishers'
+order: 4000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "pas-un-email",
+      "firstname": "",
+      "lastname": "X",
+      "niche": "TECH",
+      "bio": "bio",
+      "country": "Morocco",
+      "password": "court"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('Message de validation', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);

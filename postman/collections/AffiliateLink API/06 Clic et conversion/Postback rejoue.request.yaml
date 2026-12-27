@@ -1,0 +1,28 @@
+$kind: http-request
+name: Postback rejoué (idempotent)
+method: POST
+url: '{{base_url}}/api/postbacks'
+order: 4000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{api_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "clickId": "{{click_id}}",
+      "orderId": "{{order_id}}",
+      "type": "INSCRIPTION"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 : conversion déjà enregistrée', () => pm.response.to.have.status(200));
+      pm.test('Même conversion renvoyée', () => {
+        pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('conversion_id')));
+      });

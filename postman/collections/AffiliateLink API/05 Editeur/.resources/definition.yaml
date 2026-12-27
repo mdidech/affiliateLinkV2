@@ -1,0 +1,8 @@
+$kind: collection
+name: 05 Éditeur
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{publisher_token}}'

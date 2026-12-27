@@ -1,0 +1,15 @@
+$kind: http-request
+name: Révoquer token API
+method: DELETE
+url: '{{base_url}}/api/advertisers/me/api-tokens/{{api_token_id}}'
+order: 7000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('204 No Content', () => pm.response.to.have.status(204));

@@ -1,0 +1,22 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/offers/{{offer_id}}'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Offre test {{run_id}} (modifiée)",
+      "description": "Description mise à jour.",
+      "landingUrl": "https://example.com/landing",
+      "niche": "TECH",
+      "tags": ["Postman", "Updated"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Titre modifié', () => pm.expect(pm.response.json().title).to.include('(modifiée)'));

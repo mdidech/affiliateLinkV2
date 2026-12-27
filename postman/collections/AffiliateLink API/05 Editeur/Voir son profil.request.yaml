@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/publishers/{{publisher_id}}'
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 : un éditeur peut lire son propre profil', () => pm.response.to.have.status(200));
+      pm.test('Profil ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));

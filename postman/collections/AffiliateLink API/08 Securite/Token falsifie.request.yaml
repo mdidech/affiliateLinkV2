@@ -1,0 +1,15 @@
+$kind: http-request
+name: Token falsifié - 401
+method: GET
+url: '{{base_url}}/api/offers'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{advertiser_token}}x'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 Unauthorized', () => pm.response.to.have.status(401));

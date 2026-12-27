@@ -1,0 +1,22 @@
+$kind: http-request
+name: Dashboard éditeur
+method: GET
+url: '{{base_url}}/api/publishers/me/dashboard'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{publisher_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const row = pm.response.json().content.find(r => r.campaignId == pm.collectionVariables.get('campaign_id'));
+      pm.test('Participation avec 1 clic facturable et 1 conversion', () => {
+        pm.expect(row).to.exist;
+        pm.expect(row.billableClicks).to.eql(1);
+        pm.expect(row.conversions).to.eql(1);
+        pm.expect(Number(row.pendingAmount) + Number(row.validatedAmount)).to.eql(25);
+      });

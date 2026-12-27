@@ -1,0 +1,15 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/admin/profiles/999999999/status'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "status": "ACTIVE" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('404 Not Found', () => pm.response.to.have.status(404));

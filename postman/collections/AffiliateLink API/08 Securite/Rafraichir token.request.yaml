@@ -1,0 +1,22 @@
+$kind: http-request
+name: Rafraîchir token
+method: POST
+url: '{{base_url}}/api/auth/refresh'
+order: 9000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "refreshToken": "{{advertiser_refresh}}" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Nouveau refresh token (rotation)', () => {
+        pm.expect(body.refreshToken).to.not.eql(pm.collectionVariables.get('advertiser_refresh'));
+      });
+      pm.collectionVariables.set('advertiser_old_refresh', pm.collectionVariables.get('advertiser_refresh'));
+      pm.collectionVariables.set('advertiser_refresh', body.refreshToken);

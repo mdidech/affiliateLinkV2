@@ -1,0 +1,37 @@
+$kind: http-request
+name: Créer campagne (CPL)
+method: POST
+url: '{{base_url}}/api/offres/{{offer_id}}/campaigns'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Campagne test {{run_id}}",
+      "startDate": "{{start_date}}",
+      "endDate": "{{end_date}}",
+      "budget": 1000.00,
+      "payoutModel": "CPL",
+      "payoutValue": 25.00
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const iso = d => d.toISOString().slice(0, 10);
+      const today = new Date();
+      pm.collectionVariables.set('start_date', iso(today));
+      pm.collectionVariables.set('end_date', iso(new Date(today.getTime() + 30 * 86400000)));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Campagne en DRAFT liée à l\'offre', () => {
+        pm.expect(body.status).to.eql('DRAFT');
+        pm.expect(body.offerId).to.eql(Number(pm.collectionVariables.get('offer_id')));
+        pm.expect(body.payoutModel).to.eql('CPL');
+      });
+      pm.collectionVariables.set('campaign_id', body.id);

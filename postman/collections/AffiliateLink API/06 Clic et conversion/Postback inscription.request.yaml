@@ -1,0 +1,35 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/postbacks'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{api_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "clickId": "{{click_id}}",
+      "orderId": "{{order_id}}",
+      "type": "INSCRIPTION"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.set('order_id', `ORD-${pm.collectionVariables.get('run_id')}`);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Conversion enregistrée pour le clic', () => {
+        pm.expect(body.clickId).to.eql(pm.collectionVariables.get('click_id'));
+        pm.expect(body.orderId).to.eql(pm.collectionVariables.get('order_id'));
+        pm.expect(body.type).to.eql('INSCRIPTION');
+      });
+      pm.collectionVariables.set('conversion_id', body.id);

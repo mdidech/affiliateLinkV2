@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/campaigns/{{campaign_id}}/budget'
+order: 8000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Budget entier, rien d\'engagé', () => {
+        const b = pm.response.json();
+        pm.expect(Number(b.totalAmount)).to.eql(1000);
+        pm.expect(Number(b.committedAmount)).to.eql(0);
+        pm.expect(Number(b.remainingAmount)).to.eql(1000);
+      });

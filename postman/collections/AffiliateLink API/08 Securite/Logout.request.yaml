@@ -1,0 +1,15 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/auth/logout'
+order: 11000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "refreshToken": "{{advertiser_refresh}}" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('204 No Content', () => pm.response.to.have.status(204));

@@ -1,0 +1,15 @@
+$kind: http-request
+name: Lister éditeurs
+method: GET
+url: '{{base_url}}/api/publishers'
+order: 4000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Contient l\'éditeur activé', () => {
+        const me = pm.response.json().find(p => p.id == pm.collectionVariables.get('publisher_id'));
+        pm.expect(me, 'éditeur créé').to.exist;
+        pm.expect(me.status).to.eql('ACTIVE');
+      });

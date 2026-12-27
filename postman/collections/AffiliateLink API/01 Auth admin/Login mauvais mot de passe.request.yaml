@@ -1,0 +1,23 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/auth/login'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{admin_email}}",
+      "password": "WrongPass123"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 Unauthorized', () => pm.response.to.have.status(401));
+      pm.test('Format d\'erreur commun', () => {
+        const body = pm.response.json();
+        pm.expect(body).to.include.keys('timestamp', 'status', 'error', 'message', 'path');
+        pm.expect(body.status).to.eql(401);
+      });

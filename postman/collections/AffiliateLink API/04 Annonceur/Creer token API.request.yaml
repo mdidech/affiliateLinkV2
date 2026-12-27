@@ -1,0 +1,23 @@
+$kind: http-request
+name: Créer token API
+method: POST
+url: '{{base_url}}/api/advertisers/me/api-tokens'
+order: 9000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "name": "Postman {{run_id}}", "lifetime": "ONE_DAY" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Token afl_ renvoyé une seule fois, avec expiration', () => {
+        pm.expect(body.token).to.match(/^afl_/);
+        pm.expect(body.expiresAt).to.be.a('string');
+      });
+      pm.collectionVariables.set('api_token', body.token);
+      pm.collectionVariables.set('api_token_id', body.id);

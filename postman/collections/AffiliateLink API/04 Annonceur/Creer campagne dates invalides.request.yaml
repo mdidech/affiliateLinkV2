@@ -1,0 +1,23 @@
+$kind: http-request
+name: Créer campagne - dates invalides
+method: POST
+url: '{{base_url}}/api/offres/{{offer_id}}/campaigns'
+order: 6000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Campagne invalide",
+      "startDate": "{{end_date}}",
+      "endDate": "{{start_date}}",
+      "budget": 1000.00,
+      "payoutModel": "CPL",
+      "payoutValue": 25.00
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('400 : la date de fin doit suivre la date de début', () => pm.response.to.have.status(400));

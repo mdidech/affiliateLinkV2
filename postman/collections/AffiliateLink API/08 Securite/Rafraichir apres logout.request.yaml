@@ -1,0 +1,16 @@
+$kind: http-request
+name: Rafraîchir après logout - 401
+method: POST
+url: '{{base_url}}/api/auth/refresh'
+order: 12000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    { "refreshToken": "{{advertiser_refresh}}" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 : session révoquée', () => pm.response.to.have.status(401));

@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/advertisers/me/api-tokens'
+order: 10000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('Le token est listé sans sa valeur', () => {
+        const t = pm.response.json().find(x => x.id == pm.collectionVariables.get('api_token_id'));
+        pm.expect(t).to.exist;
+        pm.expect(t).to.not.have.property('token');
+      });

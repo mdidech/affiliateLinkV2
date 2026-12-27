@@ -1,0 +1,28 @@
+$kind: http-request
+name: Éditeur crée une offre - 403
+method: POST
+url: '{{base_url}}/api/offers'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{publisher_token}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Interdit",
+      "description": "Un éditeur ne peut pas créer d'offre.",
+      "landingUrl": "https://example.com",
+      "niche": "TECH",
+      "tags": []
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('403 Forbidden', () => pm.response.to.have.status(403));
+      pm.test('Format d\'erreur commun', () => pm.expect(pm.response.json().status).to.eql(403));

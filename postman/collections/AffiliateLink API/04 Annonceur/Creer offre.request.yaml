@@ -1,0 +1,29 @@
+$kind: http-request
+name: Créer offre
+method: POST
+url: '{{base_url}}/api/offers'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "advertiserId": 999999,
+      "title": "Offre test {{run_id}}",
+      "description": "Offre créée par la collection Postman.",
+      "landingUrl": "https://example.com/landing",
+      "niche": "TECH",
+      "tags": ["Postman", "Test"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Le propriétaire est l\'annonceur connecté (advertiserId du corps ignoré)', () => {
+        pm.expect(body.advertiserId).to.eql(Number(pm.collectionVariables.get('advertiser_id')));
+      });
+      pm.test('Tags enregistrés', () => pm.expect(body.tags).to.have.members(['Postman', 'Test']));
+      pm.collectionVariables.set('offer_id', body.id);

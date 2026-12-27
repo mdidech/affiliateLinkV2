@@ -1,0 +1,15 @@
+$kind: http-request
+name: Token API sur une autre route - 401
+method: GET
+url: '{{base_url}}/api/offers'
+order: 6000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{api_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 : un token API ne sert qu\'aux postbacks', () => pm.response.to.have.status(401));

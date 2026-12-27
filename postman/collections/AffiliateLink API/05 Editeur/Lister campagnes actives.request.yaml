@@ -1,0 +1,16 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/campaigns'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const list = pm.response.json();
+      pm.test('Un éditeur ne voit que des campagnes ACTIVE', () => {
+        list.forEach(c => pm.expect(c.status).to.eql('ACTIVE'));
+      });
+      pm.test('La campagne activée est visible', () => {
+        pm.expect(list.map(c => c.id)).to.include(Number(pm.collectionVariables.get('campaign_id')));
+      });

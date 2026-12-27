@@ -1,0 +1,15 @@
+$kind: http-request
+name: Éditeur lit un autre profil - 403
+method: GET
+url: '{{base_url}}/api/publishers/{{advertiser_id}}'
+order: 4000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{publisher_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('403 : un éditeur ne lit que son propre profil', () => pm.response.to.have.status(403));
