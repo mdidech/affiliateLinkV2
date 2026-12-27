@@ -10,6 +10,8 @@ Ce guide explique comment mettre en place un pipeline CI/CD qui, à chaque build
 
 Jenkins et l'application tournent sur **deux instances EC2 séparées**.
 
+> **Suite** : pour faire tourner ensuite la stack comme un **service systemd** sous un utilisateur dédié, puis derrière **Nginx**, voir [deploiement-systemd-nginx.md](deploiement-systemd-nginx.md).
+
 ---
 
 ## Sommaire

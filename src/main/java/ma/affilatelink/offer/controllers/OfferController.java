@@ -72,6 +72,6 @@ public class OfferController {
     @GetMapping("/test")
     public String testMethod(
     ) {
-        return "Test de deploiement est passé avec success!!";
+        return "Test de deploiement est passé avec success avec https://affiliatelinkv2.duckdns.org";
     }
 }
