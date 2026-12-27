@@ -3,8 +3,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'affiliatelink'
-        // Utilisateur et IP publique de l'instance de l'application
-        APP_SERVER = 'ubuntu@IP_INSTANCE_APP'
+        APP_SERVER = 'ubuntu@172.31.18.142'
     }
 
     stages {
